@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Il Sistema Ticonico</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background-color: #000;
+      color: #fff;
+      overflow: hidden;
+      user-select: none;
+    }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .technical-panel {
+      background-color: rgba(3, 11, 26, 0.85);
+      border: 1px solid rgba(8, 145, 178, 0.4);
+      padding: 0.75rem;
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+      font-size: 9px;
+      font-weight: 700;
+      color: #22d3ee;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+    }
+    canvas {
+      image-rendering: auto;
+    }
+    .icon {
+      width: 1rem;
+      height: 1rem;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 2px;
+      background: #0a2638;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 12px;
+      width: 6px;
+      background: #22d3ee;
+      margin-top: -5px;
+      cursor: pointer;
+    }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(8, 145, 178, 0.6); }
+  </style>
+</head>
+<body>
+  <div class="relative w-full h-screen overflow-hidden">
+    <canvas id="sim-canvas" class="block w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+
+    <!-- Header -->
+    <div class="absolute top-6 left-6 pointer-events-none flex flex-col z-10 select-none">
+      <div class="text-[9px] font-bold tracking-[0.2em] text-cyan-700">ANDREA CRISTOFORI</div>
+      <div class="text-[22px] tracking-[0.1em] uppercase mt-0.5">
+        <span class="font-bold text-cyan-400">IL SISTEMA</span> <span class="text-white italic font-light">TICONICO</span>
+      </div>
+    </div>
+
+    <!-- HUD Context -->
+    <div class="absolute bottom-6 right-6 pointer-events-none text-right font-mono text-[10px] text-cyan-500 uppercase tracking-widest bg-[#00000099] p-3 border border-cyan-900/40 z-10 md:max-w-xs backdrop-blur-sm">
+      Modello Geo-Eliocentrico di Tycho Brahe<br>
+      Terra immobile al centro<br>
+      <span class="text-white opacity-80 inline-block mt-1">I pianeti girano attorno al Sole</span>
+    </div>
+
+    <!-- Left UI Sidebar -->
+    <div class="absolute left-6 top-28 bottom-6 w-56 flex flex-col gap-4 z-10 font-mono overflow-y-auto pr-2" id="ui-container">
+      
+      <!-- Oggetti Celesti -->
+      <div class="technical-panel shrink-0">
+        <div class="panel-header">
+          <svg class="icon w-3 h-3" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+          Oggetti Celesti
+        </div>
+        <div id="planets-list" class="space-y-0.5"></div>
+      </div>
+
+      <!-- Visibilità -->
+      <div class="technical-panel shrink-0">
+        <div class="panel-header">
+          <svg class="icon w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          Visibilità
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 mb-1.5" id="toggles-list">
+          <button id="toggle-orbits" class="py-1.5 text-[9px] font-bold tracking-wider uppercase transition-colors border bg-transparent text-cyan-500 border-cyan-900/60 hover:border-cyan-500">ORBITE</button>
+          <button id="toggle-traces" class="py-1.5 text-[9px] font-bold tracking-wider uppercase transition-colors border bg-transparent text-cyan-500 border-cyan-900/60 hover:border-cyan-500">TRACCE</button>
+          <button id="toggle-names" class="col-span-2 py-1.5 text-[9px] font-bold tracking-wider uppercase transition-colors border bg-cyan-400 text-black border-cyan-400">NOMI</button>
+        </div>
+      </div>
+
+      <!-- Temporizzazione -->
+      <div class="technical-panel shrink-0">
+        <div class="panel-header">
+          <svg class="icon w-3 h-3" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Temporizzazione
+        </div>
+        <div class="flex items-center justify-between gap-4 mt-3 mb-4">
+          <div class="flex items-center gap-3">
+            <button id="btn-playpause" class="text-cyan-500 hover:text-cyan-300 transition-colors">
+              <svg class="icon w-4 h-4 fill-current" viewBox="0 0 24 24" id="play-icon" style="display:none;" stroke="none"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <svg class="icon w-4 h-4 fill-current" viewBox="0 0 24 24" id="pause-icon" stroke="none"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+            </button>
+            <button id="btn-reset" class="text-cyan-500 hover:text-cyan-300 transition-colors">
+              <svg class="icon w-3 h-3" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            </button>
+          </div>
+          <span id="speed-label" class="text-cyan-500 font-mono text-[9px] font-bold">1.0x</span>
+        </div>
+        <input id="slider-speed" type="range" min="0.1" max="10" step="0.1" value="1" class="w-full mb-1">
+      </div>
+
+      <button id="btn-help" class="shrink-0 mt-2 w-full py-2 bg-cyan-400 text-black font-bold uppercase tracking-[0.2em] text-[10px] flex items-center justify-center gap-2 hover:bg-cyan-300 transition-colors">
+        <svg class="icon w-3 h-3" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        Guida
+      </button>
+    </div>
+
+    <!-- Help Modal -->
+    <div id="help-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-6 backdrop-blur-sm">
+      <div class="bg-[#02050A] w-full max-w-3xl max-h-[85vh] overflow-y-auto relative border border-cyan-900/30">
+        <button id="close-help" class="absolute top-4 right-4 text-gray-500 hover:text-white transition-colors">
+          <svg class="icon w-4 h-4" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+        <div class="p-10 space-y-12">
+          
+          <div>
+            <h2 class="text-xl font-sans text-white mb-6 border-l-2 border-cyan-500 pl-4">Tycho Brahe (1546-1601)</h2>
+            <div class="font-mono text-[12px] text-gray-400 leading-relaxed pl-4 space-y-4">
+              <p>Tycho Brahe nacque nel 1546 in Danimarca. Studiò a Copenhagen ed in Germania.</p>
+              <p>Nel 1576 il re Federico II fornì a Tycho una rendita ed una piccola isola (Hven) sulla quale costruire un osservatorio chiamato Uranieborg. Qui Tycho realizzò le misure astronomiche più accurate fino ad allora mai compiute.</p>
+              <p>Nonostante la precisione dei suoi dati, Tycho non aderì mai al Sistema Copernicano e, convinto dell'immobilità primordiale della TERRA, cercò di conciliare tradizione e nuove scoperte creando nel 1583 il Sistema Ticonico.</p>
+            </div>
+          </div>
+          
+          <div>
+            <h2 class="text-xl font-sans text-white mb-6 border-l-2 border-cyan-500 pl-4">Il Sistema Ticonico</h2>
+            <div class="font-mono text-[12px] text-gray-400 leading-relaxed pl-4 space-y-4">
+              <p>In questo sistema geo-eliocentrico la TERRA occupa stabilmente il centro dell'universo e intorno ad essa ruotano regolarmente la LUNA ed il SOLE.</p>
+              <p>I PIANETI (Mercurio, Venere, Marte, Giove, Saturno) invece non ruotano attorno alla Terra come nel modello Tolemaico, ma orbitano direttamente attorno al SOLE, seguendone il percorso orbitale attorno alla Terra.</p>
+              <p>Tycho ideò questo ibrido sistema per superare alcune incongruenze delle osservazioni astronomiche senza per questo rinnegare le basi dell'immobilità terrestre. Basta un cambio di astrazione formale per osservare che, dal punto di vista relativo, la Terra nel modello Copernicano ruota rispetto al Sole come gli altri pianeti; il sistema Ticonico è matematicamente equivalente, cambia solo il sistema di riferimento preso considerato stazionario.</p>
+              <p>Secondo Tycho Brahe, la Terra era priva di qualsiasi movimento, per cui il Sole coi pianeti a traino, la Luna e la grande sfera delle stelle fisse, compissero l'intero moto universale in un ciclo di 24 ore.</p>
+            </div>
+          </div>
+          
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // State
+    const PLANETS_DATA = {
+      luna:     { id: 'luna',     name: "Luna",     r: 30,   p: 27.3,   color: '#FFFFFF' },
+      sole:     { id: 'sole',     name: "Sole",     r: 100,  p: 365,    color: '#FFFF00' },
+      mercurio: { id: 'mercurio', name: "Mercurio", r: 40,   p: 88,     color: '#55FFFF' },
+      venere:   { id: 'venere',   name: "Venere",   r: 70,   p: 225,    color: '#55FF55' },
+      marte:    { id: 'marte',    name: "Marte",    r: 140,  p: 687,    color: '#FF5555' },
+      giove:    { id: 'giove',    name: "Giove",    r: 190,  p: 4333,   color: '#00AA00' },
+      saturno:  { id: 'saturno',  name: "Saturno",  r: 240,  p: 10759,  color: '#00AAAA' }
+    };
+
+    let visiblePlanets = { luna: false, sole: true, mercurio: false, venere: true, marte: true, giove: false, saturno: false };
+    let showOrbits = false;
+    let showTraces = false;
+    let showNames = true;
+    let isPaused = false;
+    let speedMultiplier = 1.0;
+    
+    // Sim variables
+    let angles = { luna: 0, sole: 0, mercurio: 0, venere: 0, marte: 0, giove: 0, saturno: 0 };
+    let traces = { mercurio: [], venere: [], marte: [], giove: [], saturno: [] };
+    const stars = Array.from({ length: 2500 }, () => {
+      const angle = Math.random() * Math.PI * 2;
+      const spread = (Math.random() < 0.8) 
+        ? (Math.random() * 8 - 4) // Dense inner band
+        : (Math.random() * 30 - 15);  // Scattered outer band
+      return {
+        ang: angle,
+        dist: 360 + spread, // Base radius of the fixed stars sphere
+        opacity: Math.random() * 0.6 + 0.2
+      };
+    });
+    
+    // Canvas setup
+    const canvas = document.getElementById('sim-canvas');
+    const ctx = canvas.getContext('2d');
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Panning
+    let drag = false;
+    let cxOffset = 0;
+    let cyOffset = 0;
+    let mx = 0, my = 0;
+
+    canvas.addEventListener('mousedown', (e) => { drag = true; mx = e.clientX; my = e.clientY; });
+    canvas.addEventListener('mousemove', (e) => {
+      if(drag) {
+        cxOffset += e.clientX - mx;
+        cyOffset += e.clientY - my;
+        mx = e.clientX; my = e.clientY;
+      }
+    });
+    canvas.addEventListener('mouseup', () => drag = false);
+    canvas.addEventListener('mouseleave', () => drag = false);
+
+
+    // Buttons
+    const planetsListEl = document.getElementById('planets-list');
+    Object.values(PLANETS_DATA).forEach(planet => {
+      const btn = document.createElement('button');
+      
+      const updateClass = () => {
+        const isOpt = visiblePlanets[planet.id];
+        btn.className = `w-full flex items-center px-2 py-1.5 text-[10px] font-bold transition-all mb-0.5 ${
+          isOpt ? "bg-[#061e30]" : "bg-transparent hover:bg-cyan-900/20"
+        }`;
+        
+        if (isOpt) {
+          btn.style.border = `1px solid rgba(8, 145, 178, 0.4)`;
+          btn.style.color = planet.color;
+        } else {
+          btn.style.border = `1px solid transparent`;
+          btn.style.color = '#567a92';
+        }
+
+        btn.innerHTML = `
+          <div class="w-1.5 h-1.5 mr-2.5" style="background-color: ${isOpt ? planet.color : '#567a92'}"></div>
+          <span class="uppercase tracking-widest">${planet.name}</span>
+        `;
+      };
+
+      btn.onclick = () => {
+        visiblePlanets[planet.id] = !visiblePlanets[planet.id];
+        updateClass();
+      };
+      
+      updateClass();
+      planetsListEl.appendChild(btn);
+    });
+
+    function updateToggleBtn(id, st) {
+      const b = document.getElementById('toggle-'+id);
+      if(!b) return;
+      b.className = `${id==='names'?'col-span-2 ':''}py-1.5 text-[9px] font-bold tracking-wider uppercase transition-colors border ${
+        st ? "bg-cyan-400 text-black border-cyan-400" : "bg-transparent text-cyan-500 border-cyan-900/60 hover:border-cyan-500"
+      }`;
+    }
+
+    document.getElementById('toggle-orbits').onclick = () => { showOrbits = !showOrbits; updateToggleBtn('orbits', showOrbits); };
+    document.getElementById('toggle-traces').onclick = () => {
+        showTraces = !showTraces;
+        updateToggleBtn('traces', showTraces);
+        if(!showTraces) {
+            Object.keys(traces).forEach(k => traces[k] = []);
+        }
+    };
+    document.getElementById('toggle-names').onclick = () => { showNames = !showNames; updateToggleBtn('names', showNames); };
+
+    updateToggleBtn('orbits', showOrbits);
+    updateToggleBtn('traces', showTraces);
+    updateToggleBtn('names', showNames);
+
+    document.getElementById('btn-playpause').onclick = () => {
+      isPaused = !isPaused;
+      document.getElementById('play-icon').style.display = isPaused ? 'block' : 'none';
+      document.getElementById('pause-icon').style.display = isPaused ? 'none' : 'block';
+    };
+
+    document.getElementById('btn-reset').onclick = () => {
+        angles = { luna: 0, sole: 0, mercurio: 0, venere: 0, marte: 0, giove: 0, saturno: 0 };
+        traces = { mercurio: [], venere: [], marte: [], giove: [], saturno: [] };
+    }
+
+    document.getElementById('slider-speed').oninput = (e) => {
+      speedMultiplier = parseFloat(e.target.value);
+      document.getElementById('speed-label').textContent = speedMultiplier.toFixed(1) + 'x';
+    };
+
+    document.getElementById('btn-help').onclick = () => { document.getElementById('help-modal').classList.remove('hidden'); };
+    document.getElementById('close-help').onclick = () => { document.getElementById('help-modal').classList.add('hidden'); };
+
+    // Drawing
+    let starsRotation = 0;
+
+    function render() {
+      const width = canvas.width;
+      const height = canvas.height;
+      const midX = width / 2 + cxOffset;
+      const midY = height / 2 + cyOffset;
+      // Adjusted zoom for Ticonico
+      const zoom = 1.3;
+
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, width, height);
+
+      const dt = isPaused ? 0 : (speedMultiplier * 0.5);
+      
+      // Update angles
+      if(!isPaused) {
+        Object.keys(angles).forEach(p => {
+          const period = PLANETS_DATA[p].p;
+          angles[p] -= (2 * Math.PI / period) * dt;
+        });
+        starsRotation += 0.0001 * dt;
+      }
+
+      // Draw Stars Sphere bg
+      ctx.strokeStyle = "rgba(0, 180, 255, 0.15)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(midX, midY, 360*zoom, 0, Math.PI*2); ctx.stroke();
+      
+      stars.forEach(star => {
+        ctx.fillStyle = 'rgba(0, 229, 255, ' + star.opacity + ')';
+        const angle = star.ang + starsRotation;
+        const x = midX + Math.cos(angle) * star.dist * zoom;
+        const y = midY + Math.sin(angle) * star.dist * zoom;
+        ctx.fillRect(x, y, 1.5, 1.5);
+      });
+      if(showNames) {
+          ctx.font = `bold ${5 * zoom}px 'JetBrains Mono'`;
+          ctx.fillStyle = "#0088AA";
+          ctx.textAlign = "center";
+          ctx.fillText("SFERA DELLE STELLE FISSE", midX, midY - 360*zoom - 8 * zoom);
+          ctx.textAlign = "left";
+      }
+
+      // Earth - center
+      ctx.fillStyle = '#5555FF';
+      ctx.beginPath(); ctx.arc(midX, midY, 5 * zoom, 0, Math.PI * 2); ctx.fill();
+      if(showNames) {
+        ctx.font = `bold ${5 * zoom}px 'JetBrains Mono'`;
+        ctx.fillStyle = '#5555FF';
+        ctx.textAlign = "center";
+        ctx.fillText('TERRA', midX, midY + 13 * zoom);
+        ctx.textAlign = "left";
+      }
+
+      // Sole
+      const distSole = PLANETS_DATA.sole.r * zoom;
+      const sx = midX + Math.cos(angles.sole) * distSole;
+      const sy = midY + Math.sin(angles.sole) * distSole;
+
+      if(visiblePlanets.sole) {
+        if(showOrbits) {
+          ctx.strokeStyle = PLANETS_DATA.sole.color + "44";
+          ctx.beginPath(); ctx.arc(midX, midY, distSole, 0, Math.PI*2); ctx.stroke();
+        }
+        ctx.fillStyle = PLANETS_DATA.sole.color;
+        ctx.beginPath(); ctx.arc(sx, sy, 4*zoom, 0, Math.PI*2); ctx.fill();
+        if(showNames) {
+            ctx.fillStyle = PLANETS_DATA.sole.color;
+            ctx.font = `bold ${5 * zoom}px 'JetBrains Mono'`;
+            ctx.fillText('SOLE', sx + 6*zoom, sy + 2*zoom);
+        }
+      }
+
+      // Luna
+      const distLuna = PLANETS_DATA.luna.r * zoom;
+      const lx = midX + Math.cos(angles.luna) * distLuna;
+      const ly = midY + Math.sin(angles.luna) * distLuna;
+
+      if(visiblePlanets.luna) {
+        if(showOrbits) {
+          ctx.strokeStyle = PLANETS_DATA.luna.color + "44";
+          ctx.beginPath(); ctx.arc(midX, midY, distLuna, 0, Math.PI*2); ctx.stroke();
+        }
+        ctx.fillStyle = PLANETS_DATA.luna.color;
+        ctx.beginPath(); ctx.arc(lx, ly, 2*zoom+1, 0, Math.PI*2); ctx.fill();
+        if(showNames) {
+            ctx.fillStyle = PLANETS_DATA.luna.color;
+            ctx.font = `bold ${5 * zoom}px 'JetBrains Mono'`;
+            ctx.fillText('LUNA', lx + 6*zoom, ly + 2*zoom);
+        }
+      }
+
+      // Pianeti che ruotano attorno al Sole
+      const planets = ["mercurio", "venere", "marte", "giove", "saturno"];
+      planets.forEach(p => {
+        if(!visiblePlanets[p]) return;
+        const d = PLANETS_DATA[p];
+        const distP = d.r * zoom;
+        const px = sx + Math.cos(angles[p]) * distP; // orbitano attorno a (sx, sy)
+        const py = sy + Math.sin(angles[p]) * distP;
+
+        if(showOrbits) {
+          ctx.strokeStyle = d.color + "44";
+          ctx.beginPath(); ctx.arc(sx, sy, distP, 0, Math.PI*2); ctx.stroke();
+        }
+
+        if(showTraces && !isPaused) {
+          const t = traces[p];
+          t.push({x: px - cxOffset, y: py - cyOffset});
+          if(t.length > 200) t.shift();
+        }
+
+        if(showTraces) {
+            ctx.strokeStyle = d.color;
+            ctx.beginPath();
+            traces[p].forEach((pt, i) => { if (i===0) ctx.moveTo(pt.x + cxOffset, pt.y + cyOffset); else ctx.lineTo(pt.x + cxOffset, pt.y + cyOffset); });
+            ctx.stroke();
+        }
+
+        ctx.fillStyle = d.color;
+        ctx.beginPath(); ctx.arc(px, py, 2*zoom+1, 0, Math.PI*2); ctx.fill();
+        if(showNames) {
+           ctx.fillStyle = d.color;
+           ctx.font = `bold ${5 * zoom}px 'JetBrains Mono'`;
+           ctx.fillText(d.name.toUpperCase(), px + 6*zoom, py + 2*zoom);
+        }
+      });
+
+      requestAnimationFrame(render);
+    }
+
+    render();
+
+  </script>
+</body>
+</html>

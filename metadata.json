@@ -1,0 +1,6 @@
+{
+  "name": "Il Sistema Ticonico",
+  "description": "Un simulatore astronomico interattivo del sistema geo-eliocentrico di Tycho Brahe (1583).",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

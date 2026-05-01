@@ -1,0 +1,10 @@
+{
+  "name": "sistema-ticonico",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "npx -y serve -l 3000 .",
+    "build": "echo 'No build step required'",
+    "start": "npx -y serve -l 3000 ."
+  }
+}
